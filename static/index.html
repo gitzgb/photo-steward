@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AI 视觉看图管家</title>
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --card: #ffffff;
+    --ink: #1a2233;
+    --muted: #6b7688;
+    --brand: #4f6ef7;
+    --brand-soft: #eef1ff;
+    --line: #e6e9f0;
+    --ok: #1a9d6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.6;
+  }
+  .wrap { max-width: 940px; margin: 0 auto; padding: 40px 20px 60px; }
+  header { text-align: center; margin-bottom: 28px; }
+  header h1 { font-size: 26px; margin: 0 0 6px; }
+  header p { color: var(--muted); margin: 0; font-size: 14px; }
+  .badge {
+    display: inline-block; margin-top: 10px; padding: 3px 12px;
+    background: var(--brand-soft); color: var(--brand);
+    border-radius: 20px; font-size: 12px; font-weight: 600;
+  }
+  .panel {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 16px; padding: 24px; margin-bottom: 20px;
+    box-shadow: 0 6px 24px rgba(30, 45, 90, .04);
+  }
+  .drop {
+    border: 2px dashed #c9d2e6; border-radius: 12px;
+    padding: 36px 20px; text-align: center; cursor: pointer;
+    transition: .2s; background: #fafbff;
+  }
+  .drop:hover, .drop.drag { border-color: var(--brand); background: var(--brand-soft); }
+  .drop .icon { font-size: 40px; }
+  .drop .t { font-weight: 600; margin: 8px 0 2px; }
+  .drop .s { color: var(--muted); font-size: 13px; }
+  input[type=file] { display: none; }
+  .row { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .thumb {
+    width: 220px; flex: 0 0 220px; position: relative;
+  }
+  .thumb img {
+    width: 100%; border-radius: 10px; border: 1px solid var(--line);
+    display: block; max-height: 300px; object-fit: contain; background: #f0f2f7;
+  }
+  .result { flex: 1; min-width: 280px; }
+  .field { margin-bottom: 16px; }
+  .field .label {
+    font-size: 12px; font-weight: 700; color: var(--muted);
+    text-transform: uppercase; letter-spacing: .5px; margin-bottom: 5px;
+  }
+  .field .value { font-size: 15px; }
+  .category {
+    display: inline-block; padding: 4px 14px; background: var(--brand-soft);
+    color: var(--brand); border-radius: 8px; font-weight: 700; font-size: 15px;
+  }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tag {
+    padding: 4px 12px; background: #f0f3fa; border: 1px solid var(--line);
+    border-radius: 20px; font-size: 13px; color: #3b4760;
+  }
+  .rename {
+    display: flex; align-items: center; gap: 10px;
+    background: #f4faf7; border: 1px solid #d6efe3; border-radius: 10px;
+    padding: 10px 14px;
+  }
+  .rename code { flex: 1; font-size: 14px; color: var(--ok); word-break: break-all; }
+  button {
+    font-family: inherit; cursor: pointer; border: none; border-radius: 8px;
+    padding: 8px 16px; font-size: 13px; font-weight: 600; transition: .15s;
+  }
+  .btn-copy { background: var(--ok); color: #fff; }
+  .btn-copy:hover { background: #148257; }
+  .btn-main {
+    background: var(--brand); color: #fff; padding: 11px 26px; font-size: 15px;
+    display: block; margin: 18px auto 0;
+  }
+  .btn-main:disabled { background: #a9b6e8; cursor: not-allowed; }
+  .status { text-align: center; margin-top: 12px; font-size: 13px; color: var(--muted); min-height: 20px; }
+  .status.err { color: #d14343; }
+  .hidden { display: none; }
+  .empty { text-align: center; color: var(--muted); padding: 40px 10px; }
+  footer { text-align: center; color: var(--muted); font-size: 12px; margin-top: 30px; }
+  .spin {
+    display: inline-block; width: 14px; height: 14px; border: 2px solid #fff;
+    border-top-color: transparent; border-radius: 50%; animation: r .7s linear infinite;
+    vertical-align: -2px; margin-right: 6px;
+  }
+  @keyframes r { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>AI 视觉看图管家</h1>
+    <p>上传图片，自动识别类别、提炼摘要、打标签并给出重命名建议</p>
+    <span class="badge" id="modelBadge">🔒 密钥仅在本地后端 · 仅本机可访问</span>
+  </header>
+
+  <div class="panel">
+    <div class="drop" id="drop">
+      <div class="icon">🖼️</div>
+      <div class="t">点击选择图片，或拖拽到此处</div>
+      <div class="s">支持 JPG / PNG / WebP / GIF / BMP，单张不超过 12MB</div>
+    </div>
+    <input type="file" id="file" accept="image/*" />
+    <button class="btn-main hidden" id="analyzeBtn">开始分析</button>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="panel hidden" id="resultPanel">
+    <div class="row">
+      <div class="thumb"><img id="preview" alt="预览" /></div>
+      <div class="result">
+        <div class="field">
+          <div class="label">图片类别</div>
+          <div class="value"><span class="category" id="category">—</span></div>
+        </div>
+        <div class="field">
+          <div class="label">核心文字摘要</div>
+          <div class="value" id="summary">—</div>
+        </div>
+        <div class="field">
+          <div class="label">结构化标签</div>
+          <div class="tags" id="tags"></div>
+        </div>
+        <div class="field">
+          <div class="label">文件重命名建议</div>
+          <div class="rename">
+            <code id="rename">—</code>
+            <button class="btn-copy" id="copyBtn">复制</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>本地运行 · 图片与密钥均不上传至第三方前端 · 由 gemini-3.8-flash 驱动</footer>
+</div>
+
+<script>
+  const drop = document.getElementById('drop');
+  const fileInput = document.getElementById('file');
+  const analyzeBtn = document.getElementById('analyzeBtn');
+  const statusEl = document.getElementById('status');
+  const resultPanel = document.getElementById('resultPanel');
+  let selectedFile = null;
+
+  // 健康检查
+  fetch('/api/health').then(r => r.json()).then(d => {
+    document.getElementById('modelBadge').textContent =
+      `模型 ${d.model || '—'} · ${d.token_configured ? '🔒 密钥已就绪' : '⚠️ 密钥未配置'}`;
+  }).catch(() => {});
+
+  function pickFile(f) {
+    if (!f || !f.type.startsWith('image/')) { setStatus('请选择图片文件', true); return; }
+    selectedFile = f;
+    setStatus(`已选择：${f.name}（${(f.size/1024).toFixed(0)} KB）`);
+    analyzeBtn.classList.remove('hidden');
+    resultPanel.classList.add('hidden');
+  }
+  function setStatus(msg, err=false) {
+    statusEl.textContent = msg;
+    statusEl.classList.toggle('err', err);
+  }
+
+  drop.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', e => pickFile(e.target.files[0]));
+  ['dragover','dragenter'].forEach(ev => drop.addEventListener(ev, e => {
+    e.preventDefault(); drop.classList.add('drag');
+  }));
+  ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => {
+    e.preventDefault(); drop.classList.remove('drag');
+  }));
+  drop.addEventListener('drop', e => pickFile(e.dataTransfer.files[0]));
+
+  analyzeBtn.addEventListener('click', async () => {
+    if (!selectedFile) return;
+    analyzeBtn.disabled = true;
+    analyzeBtn.innerHTML = '<span class="spin"></span>分析中…';
+    setStatus('正在分析图片，请稍候…');
+
+    const fd = new FormData();
+    fd.append('file', selectedFile);
+    try {
+      const resp = await fetch('/api/analyze', { method: 'POST', body: fd });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || '请求失败');
+      render(data);
+      setStatus('分析完成');
+    } catch (err) {
+      setStatus('分析失败：' + err.message, true);
+    } finally {
+      analyzeBtn.disabled = false;
+      analyzeBtn.textContent = '重新分析';
+    }
+  });
+
+  function render(d) {
+    document.getElementById('preview').src = URL.createObjectURL(selectedFile);
+    document.getElementById('category').textContent = d.category || '未分类';
+    document.getElementById('summary').textContent = d.summary || '—';
+    const tags = document.getElementById('tags');
+    tags.innerHTML = '';
+    (d.tags || []).forEach(t => {
+      const s = document.createElement('span'); s.className = 'tag'; s.textContent = t;
+      tags.appendChild(s);
+    });
+    const rename = d.rename_suggestion || '—';
+    document.getElementById('rename').textContent = rename;
+    document.getElementById('copyBtn').onclick = async () => {
+      try { await navigator.clipboard.writeText(rename); }
+      catch (_) {
+        const ta = document.createElement('textarea'); ta.value = rename;
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      }
+      const b = document.getElementById('copyBtn');
+      b.textContent = '已复制'; setTimeout(() => b.textContent = '复制', 1500);
+    };
+    resultPanel.classList.remove('hidden');
+  }
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+# 密钥与凭证（不进镜像）
+.env
+.env.*
+!.env.example
+.mcp.json
+
+# 私人图片（不进镜像）
+*.jpg
+*.jpeg
+*.png
+*.gif
+*.webp
+*.bmp
+*.JPG
+*.JPEG
+*.PNG
+
+# 本地环境与版本控制
+.venv/
+venv/
+__pycache__/
+*.pyc
+.git/
+.gitignore
+AGENTS.md
+
+# 本地产物
+*.log
